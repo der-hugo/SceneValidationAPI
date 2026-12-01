@@ -24,6 +24,7 @@
 - Fast feedback directly in the editor through toolbar and hierarchy badges.
 - Works across loaded scenes, Build Settings scenes, prefab assets, and ScriptableObject assets.
 - Supports `[Required]`, `RequiredFieldRule<TTarget>`, and custom `ValidationRule<TTarget>` extensions.
+- Supports [project wide rules](Documentation/ScriptingAPI.md#projectvalidationrule) for settings, files, and checks across assets.
 - Includes optional `Try Fix` workflows (manual or automatic, depending on configuration).
 - Adds Play Mode and pre-build guardrails to prevent shipping known setup issues.
 

@@ -27,6 +27,7 @@ This page documents the public extension API of `SceneValidation` and is aligned
   - [AddIssue Callback Parameters](#addissue-callback-parameters)
   - [Custom Recovery (optional)](#custom-recovery-optional)
   - [ValidationRule Behavior Notes](#validationrule-behavior-notes)
+- [ProjectValidationRule](#projectvalidationrule)
   - [ValidationRule Related Pages](#validationrule-related-pages)
 - [Choose the Right Extension Type](#choose-the-right-extension-type)
 - [Related Documentation](#related-documentation)
@@ -100,6 +101,7 @@ Scope helpers:
 | `ValidationResultScope.BuildSettingsScenes` | Scenes included in Build Settings. |
 | `ValidationResultScope.PrefabAssets` | Prefab asset validation results. |
 | `ValidationResultScope.ScriptableObjectAssets` | ScriptableObject asset validation results. |
+| `ValidationResultScope.Project` | Standalone project rules. Included in `ValidationEngine.AllScopes`. |
 
 `ValidationEngine.Validate` and `ValidationEngine.GetReport` return `report.Scope` as the effective scope after Scene Validation settings are applied.
 
@@ -109,7 +111,7 @@ Scope helpers:
 
 | Type | Important Members |
 | --- | --- |
-| `ValidationReport` | `Scope`, `Summary`, `SceneResults`, `PrefabResults`, `ScriptableObjectResults` |
+| `ValidationReport` | `Scope`, `Summary`, `SceneResults`, `PrefabResults`, `ScriptableObjectResults`, `ProjectIssues` |
 | `ValidationEngine.ValidationIssueSummary` | `ErrorCount`, `WarningCount`, `VisibleIssueCount`, `IgnoredIssueCount`, `IgnoredErrorCount`, `IgnoredWarningCount` |
 | `SceneValidationResult` | `Scene`, `SceneName`, `SceneAssetPath`, `GameObjects`, `IssueCount` |
 | `PrefabValidationResult` | `PrefabRoot`, `PrefabName`, `PrefabAssetPath`, `GameObjects`, `IssueCount` |
@@ -388,7 +390,7 @@ namespace MyCompany.Validation
 - `context.TargetObject`: typed object currently being validated.
 - `context.Scope`: current `ValidationRuleScope` — `Scene`, `Prefab`, or `ScriptableObject`.
 - `context.SerializedObject`: serialized access to inspect properties by path.
-- `context.IsIsolatedSceneScope`: `true` when the current scene-scope execution comes from an isolated scene scan (for example a Build Settings or Addressable scene pass); otherwise validation runs against the currently loaded scene set.
+- `context.IsIsolatedSceneScope`: `true` when the current scene-scope execution comes from an isolated scene scan (for example a Build Settings or Addressable scene pass); otherwise validation runs against the currently loaded scene set. In an isolated pass, get related objects from the target scene's roots. A closed scene can be opened in a preview and omitted from global object searches.
 
 ### AddIssue Callback Parameters
 
@@ -398,6 +400,13 @@ namespace MyCompany.Validation
 - `displayName`: label shown before the message text.
 - `message`: concise violation description shown in results.
 - `severity`: `Error` or `Warning`.
+
+Use `context.ReportIssue` to mark additional Unity serialized paths on the same object. The Inspector marks the primary path and each related path. They share one result, ignore state, and recovery action. Leave the primary path empty for a rule-level issue that marks several fields.
+
+```csharp
+context.ReportIssue("", "Maximum Value", "must be greater than or equal to Minimum Value",
+    relatedPropertyPaths: new[] { "_minimumValue", "_maximumValue" });
+```
 
 ### Custom Recovery (optional)
 
@@ -442,11 +451,67 @@ protected override bool TryRecover(in ValidationRuleRecoveryContext context)
 - [Project Settings - Validation Rules](ProjectSettings.md#validation-rules)
 - [Built-in Rules](BuiltInRules.md)
 
+## ProjectValidationRule
+
+Use `ProjectValidationRule` for checks that run without a scanned object.
+Unity discovers concrete subclasses through `TypeCache`. Put them in an editor
+assembly and give them a parameterless constructor.
+
+```csharp
+using derHugo.SceneValidation.Editor;
+using UnityEditor;
+
+internal sealed class TextSerializationRule : ProjectValidationRule
+{
+    protected override string SettingsDisplayName => "Assets use text serialization";
+    protected override string SettingsDescription => "Git can diff and merge text assets.";
+
+    protected override void Validate(AddIssueCallback addIssue)
+    {
+        if (EditorSettings.serializationMode != SerializationMode.ForceText)
+        {
+            addIssue("serialization-mode", "requires Force Text.", fix: () =>
+            {
+                EditorSettings.serializationMode = SerializationMode.ForceText;
+                return true;
+            });
+        }
+    }
+}
+```
+
+Each issue needs a stable ID unique within its rule. Give it a severity, an
+optional Unity object to select, and an optional fix. Return true from the fix
+after it changes the project. Use the existing Issues view to mute individual
+issues, the Rules page to disable a rule, and Filters to exclude its assembly
+or package.
+
+Set `fixIsAutomatic: false` for an action that opens a file or setting for
+manual editing. The Issues view shows **Edit** and skips that action in **Try Fix All**.
+
+Project rules run synchronously. Explicit refresh and `Validate` run every
+enabled rule in the requested scope. Automatic Editor scans and the pre-build
+guard run only rules set to **Automatic**. `GetReport` reads cached project
+results. `ValidationEngine.Validate(ValidationResultScope.Project)` runs only
+project rules.
+
+Override `RunsAutomaticallyByDefault` on a custom, required-field, or project
+rule to choose its initial run mode. Rules default to **Automatic**. Return
+false for expensive checks that should start in **Manual only** mode. Users
+can change each rule's mode.
+
+An automatic project rule can override `GetAutomaticScanInput()` with a cheap
+snapshot of the value it checks. The Editor polls this snapshot and reruns the
+rule when it changes. A rule that returns null reruns on project changes and
+when the Editor regains focus. Keep the snapshot method free of side effects.
+Automatic Editor scans respect the global Automatic Scanning setting.
+
 ## Choose the Right Extension Type
 
 - Use [`Required`](#required-attribute) for direct serialized field ownership.
 - Use [`RequiredFieldRule<TTarget>`](#requiredfieldrule) for external or third-party target types.
 - Use [`ValidationRule<TTarget>`](#validationrule) for semantic validation logic.
+- Use [`ProjectValidationRule`](#projectvalidationrule) for settings, files, and project-wide relationships.
 
 ## Related Documentation
 

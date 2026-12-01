@@ -1,3 +1,11 @@
+### 1.1.1
+
+- Adds project-wide validation rules
+- Made scans non-blocking
+- Adds per-rule **Automatic** and **Manual only** modes
+- New built-in rule: Warns when an Animator's clips target missing paths in its hierarchy
+- Visual improvements and additional Inspector issue indicators
+
 ### 1.1.0
 
 - Improves scanned scope control

@@ -1,5 +1,13 @@
 Package entry point: [README](../README.md)
 
+During a full Editor scan, the Issues header and Unity toolbar show one spinner
+and progress bar. The bar tracks completed scene objects, scenes, asset files,
+and project rules together. The Issues list keeps the previous results until
+the new scan finishes. Brief scans can finish before the bar appears.
+Edits and imports during a scan queue follow-up checks. A change to the scan
+scope or rules can restart the pass. Build checks and explicit scripting calls
+still return completed results synchronously.
+
 ---
 
 <h1><img src="images/Icon.png" alt="Logo" width="80" align="middle" />&nbsp; Scene Validation - Results Views</h1>

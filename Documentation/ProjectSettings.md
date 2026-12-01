@@ -145,6 +145,12 @@ Filter usage guidance:
 
 ## Rules
 
+Use the selector beside each rule to choose **Automatic** or **Manual only**.
+Automatic scanning and pre-build validation skip manual-only rules. The
+**Refresh** button checks all enabled rules in its selected scope. An enabled
+rule with missing results adds a warning to the issue count. Expand **Rules
+awaiting results** to see which rules need a refresh.
+
 `Project Settings > derHugo > SceneValidation > Settings > Rules`
 
 Use this page to enable or disable optional rule groups and individual rules.
